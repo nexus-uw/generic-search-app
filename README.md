@@ -121,7 +121,13 @@ docker build -t generic-search .
 docker run --rm -p 8080:8080 generic-search
 ```
 
-The image runs as a non-root user and listens on `:8080`.
+The image runs as a non-root user and listens on `:8080`. Docker and Compose probe container health with the binary itself:
+
+```bash
+/usr/local/bin/search -healthcheck
+```
+
+That flag issues `GET /healthz` against `LISTEN_ADDR` and exits `0` only on HTTP 200, so the runtime image does not need `curl` or `wget`.
 
 ## Reverse proxy (Caddy)
 
@@ -159,3 +165,11 @@ curl -fsS http://localhost:8080/healthz
 ```
 
 The response body is `ok`.
+
+The same endpoint is used by the container health check. From a running container:
+
+```bash
+docker inspect --format '{{.State.Health.Status}}' <container>
+```
+
+A healthy container reports `healthy`.

@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -10,18 +12,32 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/nexus-uw/generic-search-app/internal/healthcheck"
 	"github.com/nexus-uw/generic-search-app/internal/search"
 	"github.com/nexus-uw/generic-search-app/internal/web"
 )
 
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	slog.SetDefault(logger)
+	healthcheckFlag := flag.Bool("healthcheck", false, "probe /healthz on LISTEN_ADDR and exit")
+	flag.Parse()
 
 	addr := os.Getenv("LISTEN_ADDR")
 	if addr == "" {
-		addr = ":8080"
+		addr = healthcheck.DefaultListenAddr
 	}
+
+	if *healthcheckFlag {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := healthcheck.Probe(ctx, addr); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
 
 	provider, err := search.OpenFromEnv(search.Config{})
 	if err != nil {

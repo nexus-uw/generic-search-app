@@ -17,4 +17,6 @@ COPY --from=build /out/search /usr/local/bin/search
 USER appuser
 EXPOSE 8080
 ENV LISTEN_ADDR=:8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["/usr/local/bin/search", "-healthcheck"]
 ENTRYPOINT ["/usr/local/bin/search"]
