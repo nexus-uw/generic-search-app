@@ -23,8 +23,14 @@ func main() {
 		addr = ":8080"
 	}
 
+	provider, err := search.OpenFromEnv(search.Config{})
+	if err != nil {
+		logger.Error("search provider", "err", err, "registered", search.Names())
+		os.Exit(1)
+	}
+
 	handler := web.New(web.Config{
-		Provider:  search.NewMemoryProvider(search.SampleDocuments()),
+		Provider:  provider,
 		PublicURL: os.Getenv("PUBLIC_URL"),
 		AppName:   "Search",
 		Logger:    logger,

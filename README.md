@@ -2,7 +2,7 @@
 
 A fast, lightweight, mobile-first search web application written in Go. It uses the standard library only (`net/http`, `html/template`), serves plain HTTP, and is meant to run behind a reverse proxy such as Caddy.
 
-The app ships with an in-memory sample provider so it works immediately. Any backend can be plugged in by implementing the `Provider` interface.
+The app ships with an in-memory sample provider so it works immediately. Additional backends plug in through a small provider registry and the `SEARCH_PROVIDER` environment variable.
 
 ## Features
 
@@ -12,6 +12,7 @@ The app ships with an in-memory sample provider so it works immediately. Any bac
 - `/healthz` health endpoint
 - No authentication
 - Configurable listen address (`LISTEN_ADDR`, default `:8080`)
+- Provider selection with `SEARCH_PROVIDER` (default `sample`)
 - Public origin from `PUBLIC_URL`, or from `X-Forwarded-Proto` / `X-Forwarded-Host` / `Host`
 
 ## Provider interface
@@ -29,7 +30,59 @@ type Provider interface {
 }
 ```
 
-The built-in sample provider returns generic entries with `https://example.com/` URLs.
+The built-in sample provider returns generic entries with `https://example.com/` URLs. It is registered as `sample` (alias `memory`).
+
+## Adding a provider
+
+Implement `Provider`, register a constructor, and select it at startup. The HTTP server does not need to change.
+
+```go
+package exampleapi
+
+import (
+    "context"
+
+    "github.com/nexus-uw/generic-search-app/internal/search"
+)
+
+func init() {
+    search.MustRegister("exampleapi", New)
+}
+
+func New(cfg search.Config) (search.Provider, error) {
+    endpoint := cfg.Lookup("EXAMPLE_API_URL")
+    if endpoint == "" {
+        endpoint = "https://api.example.com/search"
+    }
+    return &Provider{endpoint: endpoint}, nil
+}
+
+type Provider struct {
+    endpoint string
+}
+
+func (p *Provider) Search(ctx context.Context, query string) ([]search.Result, error) {
+    return []search.Result{{
+        Title:   "Example API",
+        URL:     "https://example.com/docs/providers",
+        Snippet: "Results from " + p.endpoint + " for " + query,
+    }}, nil
+}
+```
+
+Blank-import the package from `main` so `init` runs:
+
+```go
+import _ "github.com/nexus-uw/generic-search-app/internal/exampleapi"
+```
+
+Then start the process with:
+
+```bash
+SEARCH_PROVIDER=exampleapi EXAMPLE_API_URL=https://api.example.com/search go run .
+```
+
+If `SEARCH_PROVIDER` names an unregistered backend, the process exits at startup and lists the registered providers.
 
 ## Run locally
 
@@ -52,6 +105,7 @@ Optional environment variables:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `LISTEN_ADDR` | `:8080` | HTTP listen address |
+| `SEARCH_PROVIDER` | `sample` | Registered search backend (`sample` or `memory` for the built-in provider) |
 | `PUBLIC_URL` | unset | Canonical origin used in OpenSearch templates, e.g. `https://search.example.com` |
 
 ## Run with Docker
