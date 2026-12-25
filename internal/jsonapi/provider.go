@@ -21,18 +21,18 @@ type Provider struct {
 }
 
 type queryResult struct {
-	Id   string `json:"id"`
-	InfoHash     string `json:"info_hash"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	InfoHash string `json:"info_hash"`
 	Leechers string `json:"leechers"`
 	Seeders  string `json:"seeders"`
-	Size string `json:"size"`
-	Added  string `json:"added"`
+	Size     string `json:"size"`
+	Added    string `json:"added"`
 }
 
 func New(cfg search.Config) (search.Provider, error) {
-	
 	return &Provider{
-		baseURL: "https://apibay.org/q.php,
+		baseURL: "https://apibay.org/q.php",
 		client:  &http.Client{Timeout: 10 * time.Second},
 	}, nil
 }
@@ -44,7 +44,7 @@ func (p *Provider) Search(ctx context.Context, query string) ([]search.Result, e
 	}
 	q := u.Query()
 	q.Set("q", query)
-  q.Set("cat", 0)
+	q.Set("cat", "0")
 	u.RawQuery = q.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
@@ -72,10 +72,10 @@ func (p *Provider) Search(ctx context.Context, query string) ([]search.Result, e
 	for _, item := range items {
 		results = append(results, search.Result{
 			Title:   item.Name,
-			URL:     fmt.Sprintf("magnet:?xt=urn:btih:%s&dn=%s", item.InfoHash, item.Name),
+			URL:     fmt.Sprintf("magnet:?xt=urn:btih:%s&dn=%s", item.InfoHash, url.QueryEscape(item.Name)),
 			Snippet: fmt.Sprintf("Seeders=%s Size=%s Added=%s", item.Seeders, item.Size, item.Added),
 			Metadata: map[string]string{
-				"source": "ass",
+				"source": "torrent",
 			},
 		})
 	}
