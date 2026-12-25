@@ -17,6 +17,8 @@ import (
 	"github.com/nexus-uw/generic-search-app/internal/web"
 )
 
+import _ "github.com/nexus-uw/generic-search-app/internal/jsonapi"
+
 func main() {
 	healthcheckFlag := flag.Bool("healthcheck", false, "probe /healthz on LISTEN_ADDR and exit")
 	flag.Parse()
