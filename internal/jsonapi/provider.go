@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+	"strconv"
 
 	"github.com/nexus-uw/generic-search-app/internal/search"
 )
