@@ -61,7 +61,9 @@ func newServer(cfg Config) *Server {
 		logger = slog.Default()
 	}
 	tmpl := template.Must(template.New("index").Funcs(template.FuncMap{
-		"sortedMeta": sortedMeta,
+		"sortedMeta":  sortedMeta,
+		"safeURL":     safeResultURL,
+		"linkableURL": linkableResultURL,
 	}).Parse(indexTemplate))
 	return &Server{
 		provider:  cfg.Provider,
