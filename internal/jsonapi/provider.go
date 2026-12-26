@@ -7,9 +7,26 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+	"strconv"
 
 	"github.com/nexus-uw/generic-search-app/internal/search"
 )
+
+func formatBytesGB(raw string) string {
+	b, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return raw
+	}
+	return fmt.Sprintf("%.2f GB", float64(b)/(1024*1024*1024)) // use 1e9 for decimal GB
+}
+
+func formatUnixDate(raw string) string {
+	sec, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return raw
+	}
+	return time.Unix(sec, 0).UTC().Format("2006-01-02")
+}
 
 func init() {
 	search.MustRegister("torrent", New)
@@ -73,8 +90,7 @@ func (p *Provider) Search(ctx context.Context, query string) ([]search.Result, e
 		results = append(results, search.Result{
 			Title:   item.Name,
 			URL:     fmt.Sprintf("magnet:?xt=urn:btih:%s&dn=%s", item.InfoHash, url.QueryEscape(item.Name)),
-			Snippet: fmt.Sprintf("Seeders=%s Size=%s Added=%s", item.Seeders, item.Size, item.Added),
-			Metadata: map[string]string{
+			Snippet: fmt.Sprintf("Seeders=%s Size=%s Added=%s", item.Seeders, formatBytesGB(item.Size), formatUnixDate(item.Added)),			Metadata: map[string]string{
 				"source": "torrent",
 			},
 		})
