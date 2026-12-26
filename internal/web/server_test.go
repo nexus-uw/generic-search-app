@@ -325,3 +325,94 @@ func TestSortedMetaIsStable(t *testing.T) {
 		t.Fatalf("sortedMeta = %#v", got)
 	}
 }
+
+func TestResultLinksAllowHTTPAndHTTPS(t *testing.T) {
+	p := &stubProvider{results: []search.Result{
+		{Title: "HTTP Result", URL: "http://example.com/docs/http"},
+		{Title: "HTTPS Result", URL: "https://example.com/docs/https"},
+	}}
+	h := newTestHandler(p, "")
+
+	req := httptest.NewRequest(http.MethodGet, "/?q=docs", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	body := rec.Body.String()
+	if !strings.Contains(body, `<a href="http://example.com/docs/http" rel="noopener noreferrer">HTTP Result</a>`) {
+		t.Fatalf("http result was not rendered as a clickable link:\n%s", body)
+	}
+	if !strings.Contains(body, `<a href="https://example.com/docs/https" rel="noopener noreferrer">HTTPS Result</a>`) {
+		t.Fatalf("https result was not rendered as a clickable link:\n%s", body)
+	}
+	if strings.Contains(body, "#ZgotmplZ") {
+		t.Fatal("http(s) links were rewritten to #ZgotmplZ")
+	}
+}
+
+func TestMagnetResultLinkIsPreserved(t *testing.T) {
+	magnet := "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Example+Item"
+	p := &stubProvider{results: []search.Result{{
+		Title: "Example Item",
+		URL:   magnet,
+	}}}
+	h := newTestHandler(p, "")
+
+	req := httptest.NewRequest(http.MethodGet, "/?q=item", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	body := rec.Body.String()
+	if strings.Contains(body, "#ZgotmplZ") {
+		t.Fatalf("magnet URL was rewritten to #ZgotmplZ:\n%s", body)
+	}
+	wantHref := `href="magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&amp;dn=Example&#43;Item"`
+	if !strings.Contains(body, wantHref) {
+		t.Fatalf("magnet URL missing from href:\n%s", body)
+	}
+	if !strings.Contains(body, `<a href="magnet:`) {
+		t.Fatal("magnet result was not rendered as a clickable link")
+	}
+}
+
+func TestUnsafeResultURLsAreNeutralized(t *testing.T) {
+	p := &stubProvider{results: []search.Result{
+		{Title: "JS Hit", URL: `javascript:alert(1)`},
+		{Title: "Data Hit", URL: `data:text/html,<script>alert(1)</script>`},
+		{Title: "Breakout Hit", URL: `magnet:?xt=urn:btih:abc" onclick="alert(1)`},
+		{Title: "Quoted Magnet", URL: `magnet:?xt=urn:btih:abc"onclick="alert(1)`},
+	}}
+	h := newTestHandler(p, "")
+
+	req := httptest.NewRequest(http.MethodGet, "/?q=unsafe", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	body := rec.Body.String()
+	if strings.Contains(body, `href="javascript:`) {
+		t.Fatal("javascript: URL was rendered as a clickable href")
+	}
+	if strings.Contains(body, `href="data:`) {
+		t.Fatal("data: URL was rendered as a clickable href")
+	}
+	if strings.Contains(body, `<script>alert(1)</script>`) {
+		t.Fatal("data: payload was not escaped")
+	}
+	if strings.Contains(body, `onclick="alert(1)`) {
+		t.Fatal("attribute breakout in magnet URL was not escaped")
+	}
+	if strings.Contains(body, `href="magnet:?xt=urn:btih:abc" onclick="alert(1)"`) {
+		t.Fatal("raw quote in magnet URL broke out of the href attribute")
+	}
+	if strings.Contains(body, `href="magnet:?xt=urn:btih:abc"onclick="alert(1)"`) {
+		t.Fatal("quoted magnet URL broke out of the href attribute")
+	}
+	if !strings.Contains(body, `href="magnet:?xt=urn:btih:abc%22onclick=%22alert%281%29"`) {
+		t.Fatal("quoted magnet URL was not escaped in href")
+	}
+	if !strings.Contains(body, "<h2>JS Hit</h2>") {
+		t.Fatal("javascript result title should render as non-clickable text")
+	}
+	if !strings.Contains(body, "<h2>Data Hit</h2>") {
+		t.Fatal("data result title should render as non-clickable text")
+	}
+}

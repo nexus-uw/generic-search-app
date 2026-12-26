@@ -152,7 +152,11 @@ const indexTemplate = `<!DOCTYPE html>
         <ol class="results">
           {{range .Results}}
           <li class="result">
-            <h2><a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a></h2>
+            {{if linkableURL .URL}}
+            <h2><a href="{{safeURL .URL}}" rel="noopener noreferrer">{{.Title}}</a></h2>
+            {{else}}
+            <h2>{{.Title}}</h2>
+            {{end}}
             <span class="url">{{.URL}}</span>
             {{if .Snippet}}<p class="snippet">{{.Snippet}}</p>{{end}}
             {{if .Metadata}}
